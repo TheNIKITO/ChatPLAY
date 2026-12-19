@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChatPLAY</title>
+<style>
+  :root {
+    --fundo: #0e0e10;
+    --fundo2: #18181b;
+    --linha: #26262c;
+    --texto: #efeff1;
+    --fraco: #8b8b94;
+    --vermelho: #e5383b;
+    --twitch: #9146ff;
+    --youtube: #ff0033;
+    --tam: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--fundo); color: var(--texto);
+    font: var(--tam)/1.45 "Segoe UI", Roboto, Arial, sans-serif; overflow: hidden; }
+  body { display: flex; flex-direction: column; }
+
+  /* Barra de cima */
+  #barra { display: flex; align-items: center; gap: 8px; padding: 5px 8px; background: var(--fundo2);
+    border-bottom: 1px solid var(--linha); font-size: 12px; flex: none; }
+  #barra .marca { font-weight: 700; letter-spacing: .3px; }
+  #barra .marca b { color: var(--vermelho); }
+  .status { display: inline-flex; align-items: center; gap: 5px; color: var(--fraco); white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .bolinha { width: 7px; height: 7px; border-radius: 50%; background: #555; flex: none; }
+  .status[data-estado="conectado"] .bolinha { background: #2ecc71; }
+  .status[data-estado="conectando"] .bolinha, .status[data-estado="reconectando"] .bolinha { background: #f1c40f; }
+  .status[data-estado="erro"] .bolinha { background: var(--vermelho); }
+  .status[data-estado="esperando"] .bolinha { background: #5b7cfa; }
+  #barra .espaco { flex: 1; }
+  .btn { background: none; border: 0; color: var(--fraco); cursor: pointer; font: inherit; padding: 2px 5px; border-radius: 4px; }
+  .btn:hover { background: var(--linha); color: var(--texto); }
+
+  /* Mensagens */
+  #lista { flex: 1; overflow-y: auto; padding: 4px 0; overscroll-behavior: contain; }
+  #lista::-webkit-scrollbar { width: 6px; }
+  #lista::-webkit-scrollbar-thumb { background: #33333a; border-radius: 3px; }
+  .msg { padding: 2px 8px; word-wrap: break-word; overflow-wrap: anywhere; }
+  .msg:hover { background: #1c1c20; }
+  .msg .hora { color: var(--fraco); font-size: .78em; margin-right: 4px; font-variant-numeric: tabular-nums; }
+  body:not(.com-hora) .msg .hora { display: none; }
+  .msg .plat { display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -0.17em; margin-right: 4px; }
+  .msg .nome { font-weight: 700; }
+  .msg.acao .corpo { font-style: italic; }
+  .emote { height: 1.9em; vertical-align: middle; margin: -0.35em 0; }
+  .pilha { position: relative; display: inline-block; }
+  .pilha .emote.zw { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; }
+  .vazio { color: var(--fraco); text-align: center; padding: 30px 16px; font-size: 13px; }
+
+  #novas { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: none;
+    background: var(--vermelho); color: #fff; border: 0; border-radius: 14px; padding: 4px 12px;
+    font: 600 12px "Segoe UI", sans-serif; cursor: pointer; box-shadow: 0 2px 8px #0008; }
+
+  /* Painel de configuração */
+  #painel { position: absolute; inset: 0; background: #0e0e10f2; display: none; overflow-y: auto; padding: 14px; font-size: 13px; }
+  #painel.aberto { display: block; }
+  #painel h2 { font-size: 15px; margin: 0 0 12px; }
+  #painel label { display: block; margin: 12px 0 4px; color: var(--fraco); }
+  #painel input[type=text] { width: 100%; padding: 7px 9px; background: var(--fundo2); border: 1px solid var(--linha);
+    color: var(--texto); border-radius: 6px; font: inherit; }
+  #painel input[type=text]:focus { outline: 0; border-color: var(--vermelho); }
+  #painel input:disabled { opacity: .5; }
+  #painel .linha { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  #painel .dica { color: var(--fraco); font-size: 12px; margin-top: 4px; }
+  .principal { background: var(--vermelho); color: #fff; border: 0; border-radius: 6px; padding: 7px 14px; font: 600 13px "Segoe UI", sans-serif; cursor: pointer; }
+  .secundario { background: var(--fundo2); color: var(--texto); border: 1px solid var(--linha); border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  .perigo { color: #ff8a8c; }
+  hr { border: 0; border-top: 1px solid var(--linha); margin: 16px 0; }
+</style>
+</head>
+<body>
+  <div id="barra">
+    <span class="marca">Chat<b>PLAY</b></span>
+    <span class="status" id="st-twitch" data-estado="desligado" title="Twitch"><span class="bolinha"></span><span class="txt">Twitch</span></span>
+    <span class="status" id="st-youtube" data-estado="desligado" title="YouTube"><span class="bolinha"></span><span class="txt">YouTube</span></span>
+    <span class="espaco"></span>
+    <button class="btn" id="menor" title="Diminuir letra">A−</button>
+    <button class="btn" id="maior" title="Aumentar letra">A+</button>
+    <button class="btn" id="engrenagem" title="Configurações">⚙</button>
+  </div>
+
+  <div id="lista"></div>
+  <button id="novas"></button>
+
+  <div id="painel">
+    <h2>Configurações</h2>
+    <label for="cfg-twitch">Canal da Twitch</label>
+    <input type="text" id="cfg-twitch" placeholder="ex.: seucanal ou twitch.tv/seucanal" spellcheck="false">
+    <label for="cfg-youtube">Canal do YouTube</label>
+    <input type="text" id="cfg-youtube" placeholder="ex.: @seucanal ou youtube.com/@seucanal" spellcheck="false">
+    <div class="dica">O ChatPLAY acha sozinho a live que estiver no ar nesse canal (procura de novo a cada minuto). Também aceita o link direto de uma live.</div>
+    <div class="linha"><input type="checkbox" id="cfg-hora"><label for="cfg-hora" style="margin:0">Mostrar horário das mensagens</label></div>
+    <div class="linha" style="margin-top:16px">
+      <button class="principal" id="salvar">Salvar</button>
+      <button class="secundario" id="fechar">Fechar</button>
+    </div>
+    <hr>
+    <div class="dica">Para pôr no OBS: menu <b>Docas → Docas de navegador personalizadas</b>, nome <b>ChatPLAY</b> e endereço:</div>
+    <div class="linha"><input type="text" id="endereco" readonly></div>
+  </div>
+
+<script>
+(() => {
+  const MAX_MSGS = 200;
+  const lista = document.getElementById('lista');
+  const novas = document.getElementById('novas');
+  const painel = document.getElementById('painel');
+  const ICONES = {
+    twitch: '<svg class="plat" viewBox="0 0 24 24"><path fill="#9146ff" d="M4 2 2.5 6v14h5v2.5h2.8L13 20h4l4.5-4.5V2H4zm15.5 12.5L17 17h-4.5l-2.5 2.5V17H6V4h13.5v10.5z"/><path fill="#9146ff" d="M15 7h2v5h-2zM10.5 7h2v5h-2z"/></svg>',
+    youtube: '<svg class="plat" viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="5" fill="#ff0033"/><path fill="#fff" d="M10 8.5v7l6-3.5z"/></svg>',
+  };
+
+  // ---- Preferências locais (só desta doca) ----
+  let tam = Number(localStorage.getItem('tam')) || 14;
+  const aplicarTam = () => { document.documentElement.style.setProperty('--tam', tam + 'px'); localStorage.setItem('tam', tam); };
+  aplicarTam();
+  document.getElementById('menor').onclick = () => { tam = Math.max(10, tam - 1); aplicarTam(); };
+  document.getElementById('maior').onclick = () => { tam = Math.min(28, tam + 1); aplicarTam(); };
+  const hora = document.getElementById('cfg-hora');
+  hora.checked = localStorage.getItem('hora') === '1';
+  document.body.classList.toggle('com-hora', hora.checked);
+
+  // ---- Cor do nome: clareia cores escuras para ler no fundo preto ----
+  const cacheCor = new Map();
+  function corLegivel(hex) {
+    if (cacheCor.has(hex)) return cacheCor.get(hex);
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+    let r = 200, g = 200, b = 200;
+    if (m) { const n = parseInt(m[1], 16); r = n >> 16; g = (n >> 8) & 255; b = n & 255; }
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    if (lum < 0.5) { const k = (0.5 - lum) * 1.3; r += (255 - r) * k; g += (255 - g) * k; b += (255 - b) * k; }
+    const cor = `rgb(${r | 0},${g | 0},${b | 0})`;
+    cacheCor.set(hex, cor);
+    return cor;
+  }
+
+  // ---- Montar uma mensagem (sempre com textContent: nada de HTML vindo do chat) ----
+  function montar(m) {
+    const div = document.createElement('div');
+    div.className = 'msg' + (m.acao ? ' acao' : '');
+    div.dataset.id = m.id;
+    div.dataset.autor = m.autorId;
+    div.dataset.plat = m.plataforma;
+    const h = new Date(m.ts);
+    div.insertAdjacentHTML('beforeend',
+      `<span class="hora">${String(h.getHours()).padStart(2, '0')}:${String(h.getMinutes()).padStart(2, '0')}</span>${ICONES[m.plataforma] || ''}`);
+    const nome = document.createElement('span');
+    nome.className = 'nome';
+    nome.style.color = corLegivel(m.cor);
+    nome.textContent = m.autor;
+    div.appendChild(nome);
+    div.appendChild(document.createTextNode(m.acao ? ' ' : ': '));
+    const corpo = document.createElement('span');
+    corpo.className = 'corpo';
+    if (m.acao) corpo.style.color = corLegivel(m.cor);
+    let ultimoEmote = null;
+    for (const p of m.partes) {
+      if (p.t === 'emote') {
+        const img = document.createElement('img');
+        img.className = 'emote' + (p.zw ? ' zw' : '');
+        img.src = p.url;
+        img.alt = p.nome;
+        img.title = `${p.nome} (${p.fonte})`;
+        img.decoding = 'async';
+        if (p.zw && ultimoEmote) {
+          // Emote "por cima" (7TV/BTTV): empilha sobre o anterior.
+          let pilha = ultimoEmote.parentElement;
+          if (!pilha.classList.contains('pilha')) {
+            pilha = document.createElement('span');
+            pilha.className = 'pilha';
+            ultimoEmote.replaceWith(pilha);
+            pilha.appendChild(ultimoEmote);
+          }
+          pilha.appendChild(img);
+        } else {
+          corpo.appendChild(img);
+          ultimoEmote = img;
+        }
+      } else {
+        corpo.appendChild(document.createTextNode(p.v));
+        if (p.v.trim()) ultimoEmote = null;
+      }
+    }
+    div.appendChild(corpo);
+    return div;
+  }
+
+  // ---- Rolagem: só desce sozinho se você estiver no fim ----
+  let noFim = true;
+  let pendentes = 0;
+  lista.addEventListener('scroll', () => {
+    noFim = lista.scrollHeight - lista.scrollTop - lista.clientHeight < 40;
+    if (noFim) { pendentes = 0; novas.style.display = 'none'; }
+  }, { passive: true });
+  novas.onclick = () => { lista.scrollTop = lista.scrollHeight; };
+
+  // Junta as mensagens que chegam no mesmo quadro: um desenho só (leve em chat rápido).
+  let fila = [];
+  let agendado = false;
+  function adicionar(m) {
+    fila.push(m);
+    if (!agendado) { agendado = true; requestAnimationFrame(desenhar); }
+  }
+  function desenhar() {
+    agendado = false;
+    if (!fila.length) return;
+    const lote = fila.length > MAX_MSGS ? fila.slice(-MAX_MSGS) : fila;
+    fila = [];
+    document.querySelector('.vazio')?.remove();
+    const frag = document.createDocumentFragment();
+    for (const m of lote) frag.appendChild(montar(m));
+    lista.appendChild(frag);
+    // Mantém no máximo MAX_MSGS na tela (menos memória). Se você estiver lendo lá em cima, espera.
+    if (noFim) {
+      let sobra = lista.childElementCount - MAX_MSGS;
+      while (sobra-- > 0) lista.firstElementChild.remove();
+      lista.scrollTop = lista.scrollHeight;
+    } else {
+      pendentes += lote.length;
+      novas.textContent = `▼ ${pendentes} ${pendentes === 1 ? 'mensagem nova' : 'mensagens novas'}`;
+      novas.style.display = 'block';
+      let sobra = lista.childElementCount - MAX_MSGS * 3;
+      while (sobra-- > 0) lista.firstElementChild.remove();
+    }
+  }
+
+  function apagar(a) {
+    for (const el of [...lista.children]) {
+      const d = el.dataset;
+      if ((a.ids && a.ids.includes(d.id)) || (a.autor && d.autor === a.autor) || (a.plataforma && d.plat === a.plataforma)) el.remove();
+    }
+  }
+
+  // ---- Status ----
+  const NOMES = { conectado: '', conectando: 'conectando…', reconectando: 'reconectando…', desligado: 'sem canal', erro: 'erro', esperando: 'sem live agora' };
+  function status(e) {
+    const el = document.getElementById('st-' + e.plataforma);
+    if (!el) return;
+    el.dataset.estado = e.estado;
+    const rotulo = e.plataforma === 'twitch' ? 'Twitch' : 'YouTube';
+    el.querySelector('.txt').textContent = e.canal && e.estado === 'conectado'
+      ? `${rotulo} · ${e.canal}` : `${rotulo} · ${e.detalhe && (e.estado === 'erro' || e.estado === 'esperando') ? e.detalhe : NOMES[e.estado] || e.estado}`;
+    el.title = `${rotulo}: ${e.estado}${e.detalhe ? ' — ' + e.detalhe : ''}`;
+  }
+
+  // ---- Configurações ----
+  let cfg = {};
+  const campoTwitch = document.getElementById('cfg-twitch');
+  const campoYoutube = document.getElementById('cfg-youtube');
+  const temCanal = () => Boolean(cfg.twitch?.canal || cfg.youtube?.canal);
+  function abrirPainel() {
+    campoTwitch.value = cfg.twitch?.canal || '';
+    campoYoutube.value = cfg.youtube?.canal || '';
+    document.getElementById('endereco').value = location.origin + '/doca';
+    painel.classList.add('aberto');
+    campoTwitch.focus();
+  }
+  document.getElementById('engrenagem').onclick = () => painel.classList.contains('aberto') ? painel.classList.remove('aberto') : abrirPainel();
+  document.getElementById('fechar').onclick = () => painel.classList.remove('aberto');
+  document.getElementById('salvar').onclick = async () => {
+    localStorage.setItem('hora', hora.checked ? '1' : '0');
+    document.body.classList.toggle('com-hora', hora.checked);
+    const r = await fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ twitch: { canal: campoTwitch.value }, youtube: { canal: campoYoutube.value } }) });
+    cfg = await r.json();
+    painel.classList.remove('aberto');
+  };
+  for (const campo of [campoTwitch, campoYoutube]) {
+    campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('salvar').click(); });
+  }
+  document.getElementById('endereco').onclick = (e) => e.target.select();
+
+  // ---- Conexão com o programa de fundo (o navegador reconecta sozinho se cair) ----
+  const fonte = new EventSource('/eventos');
+  fonte.addEventListener('inicio', (ev) => {
+    const d = JSON.parse(ev.data);
+    cfg = d.config;
+    lista.textContent = '';
+    fila = [];
+    Object.values(d.estados).forEach(status);
+    if (d.historico.length) d.historico.forEach(adicionar);
+    else lista.innerHTML = temCanal()
+      ? '<div class="vazio">Esperando mensagens…</div>'
+      : '<div class="vazio">Clique na engrenagem ⚙ e coloque os seus canais.</div>';
+    if (!temCanal()) abrirPainel();
+  });
+  fonte.addEventListener('msg', (ev) => adicionar(JSON.parse(ev.data)));
+  fonte.addEventListener('apagar', (ev) => apagar(JSON.parse(ev.data)));
+  fonte.addEventListener('estado', (ev) => status(JSON.parse(ev.data)));
+  fonte.addEventListener('config', (ev) => { cfg = JSON.parse(ev.data); });
+  fonte.onerror = () => {
+    for (const id of ['st-twitch', 'st-youtube']) {
+      const el = document.getElementById(id);
+      el.dataset.estado = 'erro';
+      el.querySelector('.txt').textContent = id === 'st-twitch' ? 'ChatPLAY fechado — abra o ChatPLAY.exe' : '';
+    }
+    // Se o navegador desistir de reconectar, recarrega a doca sozinho.
+    if (fonte.readyState === EventSource.CLOSED) setTimeout(() => location.reload(), 5000);
+  };
+})();
+</script>
+</body>
+</html>
